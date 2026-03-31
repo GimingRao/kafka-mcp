@@ -9,24 +9,49 @@
 - 获取指定 Topic 的消息并支持搜索
 - 获取消费者组列表
 - 查看指定消费者组在某个 Topic 上的消费进度
+- 通过命令写入和查看 `~/.config/kafka-mcp/config.json`
 - 安装面向 Cursor、Claude、Codex 的技能模板
 
 ## 功能与命令
 
-当前 CLI 提供以下 6 个命令：
+当前 CLI 提供以下 8 个命令：
 
-### 1. `topics`
+### 1. `config`
+
+管理用户配置文件，配置会写入：
+
+```bash
+~/.config/kafka-mcp/config.json
+```
+
+常用子命令：
+
+- `config path`：查看配置文件路径
+- `config show`：查看当前用户配置
+- `config set`：写入配置
+
+示例：
+
+```bash
+npx kafka-mcp config path
+npx kafka-mcp config show
+npx kafka-mcp config set --brokers localhost:9092 --client-id kafka-mcp-cli
+npx kafka-mcp config set --brokers localhost:9092,localhost:9093 --ssl
+npx kafka-mcp config set --brokers localhost:9092 --sasl-mechanism plain --sasl-username demo --sasl-password secret
+```
+
+### 2. `topics`
 
 列出所有 Topic，并支持按名称搜索。
 
 示例：
 
 ```bash
-node dist/cli.js topics
-node dist/cli.js topics --search order
+npx kafka-mcp topics
+npx kafka-mcp topics --search order
 ```
 
-### 2. `topic`
+### 3. `topic`
 
 查看某个 Topic 的元数据，包括：
 
@@ -38,10 +63,10 @@ node dist/cli.js topics --search order
 示例：
 
 ```bash
-node dist/cli.js topic --topic orders
+npx kafka-mcp topic --topic orders
 ```
 
-### 3. `messages`
+### 4. `messages`
 
 读取指定 Topic 的消息，并支持按关键字搜索。
 
@@ -63,23 +88,40 @@ node dist/cli.js topic --topic orders
 示例：
 
 ```bash
-node dist/cli.js messages --topic orders
-node dist/cli.js messages --topic orders --search paid --limit 20
-node dist/cli.js messages --topic orders --latest
+npx kafka-mcp messages --topic orders
+npx kafka-mcp messages --topic orders --search paid --limit 20
+npx kafka-mcp messages --topic orders --latest
 ```
 
-### 4. `groups`
+### 5. `groups`
 
 列出消费者组，并支持按组名搜索。
 
 示例：
 
 ```bash
-node dist/cli.js groups
-node dist/cli.js groups --search billing
+npx kafka-mcp groups
+npx kafka-mcp groups --search billing
 ```
 
-### 5. `group-progress`
+### 6. `group describe`
+
+一次性查看某个消费者组的完整信息，包括：
+
+- group 基本信息
+- state
+- protocol / protocolType
+- 成员列表
+- 每个成员负责的 topic / partition
+- 该 group 涉及的所有 topic 的 committed offset / latest offset / lag
+
+示例：
+
+```bash
+npx kafka-mcp group describe --group billing-consumers
+```
+
+### 7. `group-progress`
 
 查看某个消费者组在某个 Topic 上的消费进度。
 
@@ -94,10 +136,10 @@ node dist/cli.js groups --search billing
 示例：
 
 ```bash
-node dist/cli.js group-progress --group billing-consumers --topic orders
+npx kafka-mcp group-progress --group billing-consumers --topic orders
 ```
 
-### 6. `skill-install`
+### 8. `skill-install`
 
 安装可复用的技能模板，支持：
 
@@ -119,10 +161,10 @@ node dist/cli.js group-progress --group billing-consumers --topic orders
 示例：
 
 ```bash
-node dist/cli.js skill-install cursor
-node dist/cli.js skill-install claude
-node dist/cli.js skill-install codex
-node dist/cli.js skill-install cursor --dir /path/to/project --force
+npx kafka-mcp skill-install cursor
+npx kafka-mcp skill-install claude
+npx kafka-mcp skill-install codex
+npx kafka-mcp skill-install cursor --dir /path/to/project --force
 ```
 
 ## 配置方式
@@ -132,6 +174,12 @@ CLI 会按以下顺序读取配置，找到第一个存在的配置源后使用�
 1. 当前目录下的 `.kafka-mcp.json`
 2. `~/.config/kafka-mcp/config.json`
 3. 环境变量会覆盖上述配置
+
+推荐直接使用命令写入用户配置：
+
+```bash
+npx kafka-mcp config set --brokers localhost:9092 --client-id kafka-mcp-cli
+```
 
 最小配置示例：
 
@@ -202,25 +250,20 @@ npx kafka-mcp messages --topic orders --search paid
 如果你想固定版本，也可以这样使用：
 
 ```bash
-npx kafka-mcp@0.1.1 --help
+npx kafka-mcp@0.1.4 --help
 ```
 
 ## 使用示例
 
 ```bash
-npx tsx src/cli.ts topics --search order
-npx tsx src/cli.ts topic --topic orders
-npx tsx src/cli.ts messages --topic orders --search paid --limit 20
-npx tsx src/cli.ts groups --search billing
-npx tsx src/cli.ts group-progress --group billing-consumers --topic orders
-npx tsx src/cli.ts skill-install cursor
-```
-
-如果已经执行过构建，也可以直接运行：
-
-```bash
-node dist/cli.js topics
-node dist/cli.js messages --topic orders --search paid
+npx kafka-mcp topics --search order
+npx kafka-mcp topic --topic orders
+npx kafka-mcp messages --topic orders --search paid --limit 20
+npx kafka-mcp groups --search billing
+npx kafka-mcp group describe --group billing-consumers
+npx kafka-mcp group-progress --group billing-consumers --topic orders
+npx kafka-mcp config show
+npx kafka-mcp skill-install cursor
 ```
 
 如果使用已发布的 npm 包，对应命令可以写成：
@@ -230,7 +273,9 @@ kafka-mcp topics --search order
 kafka-mcp topic --topic orders
 kafka-mcp messages --topic orders --search paid --limit 20
 kafka-mcp groups --search billing
+kafka-mcp group describe --group billing-consumers
 kafka-mcp group-progress --group billing-consumers --topic orders
+kafka-mcp config show
 kafka-mcp skill-install cursor
 kafka-mcp skill-install claude
 kafka-mcp skill-install codex

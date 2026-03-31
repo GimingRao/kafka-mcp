@@ -1,6 +1,6 @@
 {
   "name": "kafka-mcp",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "description": "Kafka inspection CLI with topic, message, and consumer group utilities",
   "type": "module",
   "main": "./dist/cli.js",

@@ -2,6 +2,12 @@
 
 import { Command } from "commander";
 
+import {
+  readUserConfig,
+  sanitizeConfigInput,
+  USER_CONFIG_PATH,
+  writeUserConfig
+} from "./lib/config.js";
 import { formatRows } from "./lib/format.js";
 import { KafkaCliService } from "./lib/kafka.js";
 import { installSkill, type SkillTarget } from "./lib/skill-installer.js";
@@ -17,7 +23,108 @@ function getService(): KafkaCliService {
 program
   .name("kafka-mcp")
   .description("Kafka CLI for topics, messages, and consumer group inspection")
-  .version("0.1.2");
+  .version("0.1.4");
+
+const configCommand = new Command("config")
+  .description("Manage kafka-mcp config under ~/.config/kafka-mcp/config.json");
+
+configCommand
+  .command("path")
+  .description("Print the user config file path")
+  .action(() => {
+    console.log(USER_CONFIG_PATH);
+  });
+
+configCommand
+  .command("show")
+  .description("Show the user config stored under ~/.config")
+  .action(() => {
+    console.log(JSON.stringify(readUserConfig(), null, 2));
+  });
+
+configCommand
+  .command("set")
+  .description("Write Kafka connection config to ~/.config/kafka-mcp/config.json")
+  .requiredOption("-b, --brokers <brokers>", "Comma-separated broker list, for example localhost:9092,localhost:9093")
+  .option("-c, --client-id <clientId>", "Kafka client id", "kafka-mcp-cli")
+  .option("--ssl", "Enable SSL")
+  .option("--no-ssl", "Disable SSL")
+  .option("--sasl-mechanism <mechanism>", "SASL mechanism: plain | scram-sha-256 | scram-sha-512")
+  .option("--sasl-username <username>", "SASL username")
+  .option("--sasl-password <password>", "SASL password")
+  .action(async (options) => {
+    const nextConfig = sanitizeConfigInput({
+      brokers: options.brokers.split(","),
+      clientId: options.clientId,
+      ssl: options.ssl,
+      sasl: options.saslMechanism
+        ? {
+            mechanism: options.saslMechanism,
+            username: options.saslUsername ?? "",
+            password: options.saslPassword ?? ""
+          }
+        : undefined
+    });
+
+    if (options.saslMechanism && (!options.saslUsername || !options.saslPassword)) {
+      throw new Error("SASL username and password are required when sasl-mechanism is set.");
+    }
+
+    await writeUserConfig(nextConfig);
+    console.log(`Wrote config to: ${USER_CONFIG_PATH}`);
+  });
+
+program.addCommand(configCommand);
+
+const groupCommand = new Command("group")
+  .description("Run detailed consumer group inspection commands");
+
+groupCommand
+  .command("describe")
+  .description("Show a detailed consumer group report across all assigned topics")
+  .requiredOption("-g, --group <groupId>", "Consumer group id")
+  .action(async (options) => {
+    const group = await getService().getGroupDescribe(options.group);
+
+    console.log(`group: ${group.groupId}`);
+    console.log(`state: ${group.state}`);
+    console.log(`protocol: ${group.protocol}`);
+    console.log(`protocolType: ${group.protocolType}`);
+    console.log("");
+    console.log("members:");
+    console.log(
+      formatRows(
+        group.members.map((member) => ({
+          memberId: member.memberId,
+          clientId: member.clientId,
+          consumerHost: member.consumerId,
+          assignments: member.assignments
+            .map((assignment) => `${assignment.topic}[${assignment.partitions.join(",")}]`)
+            .join(" ")
+        })),
+      ),
+    );
+
+    for (const topic of group.topics) {
+      console.log("");
+      console.log(`topic: ${topic.topic}`);
+      console.log(
+        formatRows(
+          topic.partitions.map((partition) => ({
+            partition: partition.partition,
+            memberId: partition.memberId ?? "",
+            clientId: partition.clientId ?? "",
+            consumerHost: partition.consumerId ?? "",
+            committed: partition.committedOffset,
+            latest: partition.latestOffset,
+            lag: partition.lag ?? ""
+          })),
+        ),
+      );
+    }
+  });
+
+program.addCommand(groupCommand);
 
 program
   .command("topics")

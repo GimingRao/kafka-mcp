@@ -41,3 +41,25 @@ export interface GroupTopicProgress {
   }>;
   partitions: GroupPartitionProgress[];
 }
+
+export interface GroupDescribeTopic {
+  topic: string;
+  partitions: GroupPartitionProgress[];
+}
+
+export interface GroupDescribe {
+  groupId: string;
+  state: string;
+  protocol: string;
+  protocolType: string;
+  members: Array<{
+    memberId: string;
+    clientId: string;
+    consumerId: string;
+    assignments: Array<{
+      topic: string;
+      partitions: number[];
+    }>;
+  }>;
+  topics: GroupDescribeTopic[];
+}
